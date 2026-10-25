@@ -1,0 +1,18 @@
+{
+  "device": "phone",
+  "updated_at": "2026-10-25T21:35:00Z",
+  "capabilities": [
+    {"id": "apps.open", "domain": "app", "actions": ["open", "launch"], "status": "available", "detail": "Open an installed app or a URL."},
+    {"id": "calls.place", "domain": "call", "actions": ["call", "lookup_contact"], "status": "available", "detail": "Place a phone call and look up contacts."},
+    {"id": "messages.send", "domain": "message", "actions": ["send", "search", "show"], "status": "available", "detail": "Send, search, and show SMS messages."},
+    {"id": "email.use", "domain": "message", "actions": ["search", "show", "send"], "status": "available", "detail": "Search, show, and send Gmail."},
+    {"id": "calendar.manage", "domain": "calendar", "actions": ["list", "create", "update"], "status": "available", "detail": "Read and change calendar events."},
+    {"id": "reminders.manage", "domain": "reminder", "actions": ["list", "create", "complete"], "status": "available", "detail": "Read and change reminders."},
+    {"id": "clock.manage", "domain": "clock", "actions": ["set_alarm", "set_timer", "stopwatch"], "status": "available", "detail": "Alarms, timers, and stopwatch."},
+    {"id": "media.play", "domain": "media", "actions": ["play", "pause", "skip"], "status": "available", "detail": "Music and video playback."},
+    {"id": "notes.manage", "domain": "note", "actions": ["create", "read", "update", "delete"], "status": "available", "detail": "Notes and folders."},
+    {"id": "gallery.search", "domain": "gallery", "actions": ["search"], "status": "available", "detail": "Search photos and videos."},
+    {"id": "navigation.route", "domain": "navigation", "actions": ["navigate", "request_ride"], "status": "available", "detail": "Maps navigation and ride requests."},
+    {"id": "camera.capture", "domain": "app", "actions": ["photo", "selfie", "video", "screenshot"], "status": "available", "detail": "Camera, video, and screenshot."}
+  ]
+}

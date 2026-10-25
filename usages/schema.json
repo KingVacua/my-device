@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PhoneDeviceUsage",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "recorded_at", "device", "category", "action"],
+  "properties": {
+    "id": {"type": "string"},
+    "recorded_at": {"type": "string", "format": "date-time"},
+    "device": {"type": "string", "const": "phone"},
+    "category": {
+      "type": "string",
+      "enum": ["app", "call", "message", "media", "navigation", "reminder", "calendar", "note", "gallery", "clock", "setting", "other"]
+    },
+    "action": {"type": "string"},
+    "capability_id": {"type": "string"},
+    "detail": {"type": "string"},
+    "app": {"type": "string"},
+    "duration_seconds": {"type": "integer", "minimum": 0},
+    "source": {"type": "string", "enum": ["device", "user", "github"]}
+  }
+}
