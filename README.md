@@ -1,6 +1,11 @@
 # my-device
 
-Private VacuaInterval record of phone device usages and capabilities.
+VacuaInterval record of phone device usages and capabilities.
+
+This repository is public and the usage log is empty on purpose. It holds no
+personal data: no names, no contacts, no message text, no locations. Every line
+is checked against `usages/schema.json` by `.github/workflows/validate.yml`
+on every push and pull request. Do not add personal data here.
 
 ## Usages
 

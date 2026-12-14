@@ -1,0 +1,57 @@
+name: validate-usages
+on:
+  push:
+    paths: ['usages/**', 'capabilities/**']
+  pull_request:
+    paths: ['usages/**', 'capabilities/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install jsonschema
+      - name: Validate usage log and capabilities
+        run: |
+          python - <<'EOF'
+          import json
+          import sys
+          from pathlib import Path
+
+          from jsonschema import Draft202012Validator
+
+          usage_schema = json.loads(Path('usages/schema.json').read_text())
+          usage = Draft202012Validator(usage_schema)
+          failed = False
+          lines = 0
+
+          for n, line in enumerate(Path('usages/phone-usages.jsonl').read_text().splitlines(), 1):
+              if not line.strip():
+                  continue
+              lines += 1
+              try:
+                  record = json.loads(line)
+              except ValueError as exc:
+                  print(f"phone-usages.jsonl:{n}: {exc}")
+                  failed = True
+                  continue
+              for err in usage.iter_errors(record):
+                  print(f"phone-usages.jsonl:{n}: {err.message}")
+                  failed = True
+
+          caps = json.loads(Path('capabilities/phone-capabilities.json').read_text())
+          if not isinstance(caps, dict) or 'capabilities' not in caps:
+              print("phone-capabilities.json: needs a 'capabilities' key")
+              failed = True
+
+          print(f"checked {lines} usage line(s)")
+          sys.exit(1 if failed else 0)
+          EOF
