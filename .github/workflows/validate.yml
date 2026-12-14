@@ -1,12 +1,16 @@
 name: validate-usages
 on:
   push:
-    paths: ['usages/**', 'capabilities/**', '.github/workflows/**']
+    paths: ['usages/**', 'capabilities/**']
   pull_request:
-    paths: ['usages/**', 'capabilities/**', '.github/workflows/**']
+    paths: ['usages/**', 'capabilities/**']
   workflow_dispatch:
 permissions:
   contents: read
+
+concurrency:
+  group: validate-usages-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   validate:
     runs-on: ubuntu-latest
