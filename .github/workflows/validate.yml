@@ -1,3 +1,5 @@
+# Purpose: Validate phone usage records and capabilities.
+# State: live
 name: validate-usages
 on:
   push:
