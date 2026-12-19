@@ -544,9 +544,17 @@ check_headless_checks() {
 # ── Audit log (one JSON line per attempt) ─────────────────────────────────────
 log_attempt() {  # log_attempt <allowed|blocked>
   [ "$LOG_ENABLED" = "1" ] || return 0
+  if [ -L "$LOG_FILE" ]; then
+    echo "pre-push-audit: ignoring audit log — it is a symbolic link" >&2
+    return 0
+  fi
   local result="$1" fails="" f
   for f in ${FAILURES[@]+"${FAILURES[@]}"}; do
-    f="${f//\"/\'}"
+    f="${f//\\/\\\\}"
+    f="${f//\"/\\\"}"
+    f="${f//$'\n'/\\n}"
+    f="${f//$'\r'/\\r}"
+    f="${f//$'\t'/\\t}"
     fails+="\"$f\","
   done
   fails="${fails%,}"
@@ -590,6 +598,10 @@ main() {
 
   local refs=() manual=0 r lref lsha rref rsha
   if [ "${1:-}" = "--check" ] || [ "${1:-}" = "check" ]; then manual=1; shift; fi
+  if [ "$#" -gt 0 ]; then
+    echo "Error: usage: hooks/pre-push-audit.sh [--check]" >&2
+    exit 2
+  fi
 
   if [ "$manual" -eq 0 ]; then
     # Hook mode: git feeds "<local_ref> <local_sha> <remote_ref> <remote_sha>" lines
