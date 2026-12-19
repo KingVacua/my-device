@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # ─────────────────────────────────────────────────────────────────────────────
-#  VacuaInterval · Pre-Push Audit Gate  v1.0.0
+#  VacuaInterval · Pre-Push Audit Gate  v1.1.0
 #
 #  A Git pre-push hook that refuses to let a push through until the repository
 #  passes a six-point audit:
@@ -33,7 +33,7 @@
 
 set -uo pipefail
 
-VERSION="1.0.0"
+VERSION="1.1.0"
 
 # ── Configuration defaults (override via .pre-push-audit.conf) ───────────────
 BLOCK_CONFLICTS=1     # block push on unmerged paths / conflict markers
@@ -109,7 +109,11 @@ record() {  # record <PASS|WARN|FAIL|SKIP> <label> <detail>
 }
 
 # ── Command runner (captures output; shows tail only on failure) ─────────────
-AUDIT_TMP="$(mktemp -d "${TMPDIR:-/tmp}/ppaudit.XXXXXX")"
+AUDIT_TMP="$(mktemp -d "${TMPDIR:-/tmp}/ppaudit.XXXXXX" 2>/dev/null || true)"
+if [ -z "$AUDIT_TMP" ] || [ ! -d "$AUDIT_TMP" ]; then
+  echo "Error: cannot create temporary directory" >&2
+  exit 1
+fi
 trap 'rm -rf "$AUDIT_TMP"' EXIT
 STEP_STATUS=0
 STEP_OUT="$AUDIT_TMP/step.out"
