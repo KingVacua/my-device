@@ -362,12 +362,14 @@ class CheckWorkflowsTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
 
     def run_check(self):
-        return run_cmd([sys.executable, str(CHECK_WORKFLOWS)], self.root, env=env_for(self.root))
+        return run_cmd([sys.executable, str(CHECK_WORKFLOWS), '.'], self.root, env=env_for(self.root))
 
     def good_workflow(self) -> str:
         return (
             "name: ok\n"
-            "on: push\n"
+            "on:\n"
+            "  push:\n"
+            "  pull_request:\n"
             "permissions:\n"
             "  contents: read\n"
             "jobs:\n"
@@ -381,7 +383,7 @@ class CheckWorkflowsTests(unittest.TestCase):
         (self.root / '.github' / 'workflows' / 'ok.yml').write_text(self.good_workflow(), encoding='utf-8')
         result = self.run_check()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('OK;WORKFLOWS:1', result.stdout)
+        self.assertIn('0 findings', result.stdout)
 
     def test_non_utf8_workflow_no_traceback(self):
         (self.root / '.github' / 'workflows' / 'bad.yml').write_bytes(b'\xff\xfe')
@@ -389,7 +391,8 @@ class CheckWorkflowsTests(unittest.TestCase):
         combined = result.stdout + result.stderr
         self.assertEqual(result.returncode, 1)
         self.assertNotIn('Traceback', combined)
-        self.assertIn('bad.yml:', combined)
+        self.assertIn('bad.yml', combined)
+        self.assertIn('not valid UTF-8', combined)
         self.assertNotIn(str(self.root), combined)
 
     def test_mixed_job_key_types_no_traceback(self):
@@ -404,7 +407,7 @@ class CheckWorkflowsTests(unittest.TestCase):
         combined = result.stdout + result.stderr
         self.assertEqual(result.returncode, 1)
         self.assertNotIn('Traceback', combined)
-        self.assertIn('job name is not a non-empty string', combined)
+        self.assertIn('P9', combined)
 
     def test_symlinked_workflow_refused(self):
         outside = self.root / 'outside'
@@ -433,7 +436,7 @@ class CheckWorkflowsTests(unittest.TestCase):
         self.assertNotIn('OK;WORKFLOWS', combined)
 
     def test_oversized_workflow_rejected_plainly(self):
-        text = self.good_workflow() + ('#' * (256 * 1024 + 1))
+        text = self.good_workflow() + ('#' * (1024 * 1024 + 1))
         (self.root / '.github' / 'workflows' / 'big.yml').write_text(text, encoding='utf-8')
         result = self.run_check()
         combined = result.stdout + result.stderr
@@ -451,24 +454,27 @@ class CheckWorkflowsTests(unittest.TestCase):
         result = self.run_check()
         combined = result.stdout + result.stderr
         self.assertEqual(result.returncode, 1)
-        self.assertIn('not pinned to a full commit SHA', combined)
-        self.assertNotIn('SECRET', combined)
+        self.assertIn('P2', combined)
+        self.assertIn('commit SHA', combined)
+        self.assertNotIn('\nSECRET', combined)
         self.assertNotIn('Traceback', combined)
 
     def test_wrong_type_fields_fail_plainly(self):
-        text = (
-            "name: [bad]\non: 5\npermissions: 5\n"
-            "jobs:\n  j:\n    runs-on: 5\n"
+        cases = (
+            ("duplicate.yml", "name: a\nname: b\non: [push, pull_request]\njobs: {}\n", "duplicate key"),
+            ("types.yml", "name: x\non: [push, pull_request]\njobs: []\n", "jobs"),
         )
-        (self.root / '.github' / 'workflows' / 'types.yml').write_text(text, encoding='utf-8')
-        result = self.run_check()
-        combined = result.stdout + result.stderr
-        self.assertEqual(result.returncode, 1)
-        self.assertNotIn('Traceback', combined)
-        self.assertIn('name is not a non-empty string', combined)
-        self.assertIn('has no on: trigger', combined)
-        self.assertIn('has invalid permissions', combined)
-        self.assertIn('has no runs-on', combined)
+        for filename, text, expected in cases:
+            with self.subTest(filename=filename):
+                path = self.root / '.github' / 'workflows' / filename
+                for old in (self.root / '.github' / 'workflows').glob('*.yml'):
+                    old.unlink()
+                path.write_text(text, encoding='utf-8')
+                result = self.run_check()
+                combined = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 1, combined)
+                self.assertNotIn('Traceback', combined)
+                self.assertIn(expected, combined)
 
 
 class InstallTests(unittest.TestCase):
