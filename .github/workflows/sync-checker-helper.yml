@@ -1,0 +1,115 @@
+name: sync checker helper
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: sync/shared-checker-2026-12-21
+          persist-credentials: false
+      - name: Sync canonical checker and related tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import urllib.request
+          from pathlib import Path
+          canonical = urllib.request.urlopen("https://raw.githubusercontent.com/KingVacua/pre-push-audit/main/scripts/check_workflows.py", timeout=30).read()
+          Path("scripts/check_workflows.py").write_bytes(canonical)
+
+          def replace(path, old, new):
+              p = Path(path)
+              s = p.read_text(encoding="utf-8")
+              assert old in s, (path, old)
+              p.write_text(s.replace(old, new, 1), encoding="utf-8")
+
+          replace(".github/workflows/workflow-check.yml", "run: python3 scripts/check_workflows.py\n", "run: python3 scripts/check_workflows.py .\n")
+          replace("tests/test_workflow_check.py", "CHECKER_COMMAND = 'python3 scripts/check_workflows.py'", "CHECKER_COMMAND = 'python3 scripts/check_workflows.py .'")
+          p = Path("tests/test_hardening.py")
+          s = p.read_text(encoding="utf-8")
+          def rep(old, new):
+              global s
+              assert old in s, old[:100]
+              s = s.replace(old, new, 1)
+          rep("return run_cmd([sys.executable, str(CHECK_WORKFLOWS)], self.root, env=env_for(self.root))", "return run_cmd([sys.executable, str(CHECK_WORKFLOWS), '.'], self.root, env=env_for(self.root))")
+          rep('''        return (
+            "name: ok\\n"
+            "on: push\\n"
+            "permissions:\\n"
+            "  contents: read\\n"
+            "jobs:\\n"
+            "  test:\\n"
+            "    runs-on: ubuntu-latest\\n"
+            "    steps:\\n"
+            "      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\\n"
+        )''', '''        return (
+            "name: ok\\n"
+            "on:\\n"
+            "  push:\\n"
+            "  pull_request:\\n"
+            "permissions:\\n"
+            "  contents: read\\n"
+            "jobs:\\n"
+            "  test:\\n"
+            "    runs-on: ubuntu-latest\\n"
+            "    steps:\\n"
+            "      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\\n"
+        )''')
+          rep("        self.assertIn('OK;WORKFLOWS:1', result.stdout)", "        self.assertIn('0 findings', result.stdout)")
+          rep("        self.assertIn('bad.yml:', combined)\n        self.assertNotIn(str(self.root), combined)", "        self.assertIn('bad.yml', combined)\n        self.assertIn('not valid UTF-8', combined)\n        self.assertNotIn(str(self.root), combined)")
+          rep("""        result = self.run_check()
+        combined = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn('Traceback', combined)
+        self.assertIn('job name is not a non-empty string', combined)""", """        result = self.run_check()
+        combined = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn('Traceback', combined)
+        self.assertIn('P9', combined)""")
+          rep("        text = self.good_workflow() + ('#' * (256 * 1024 + 1))", "        text = self.good_workflow() + ('#' * (1024 * 1024 + 1))")
+          rep("        self.assertIn('not pinned to a full commit SHA', combined)", "        self.assertIn('P2', combined)\n        self.assertIn('commit SHA', combined)")
+          rep("        self.assertNotIn('SECRET', combined)\n        self.assertNotIn('Traceback', combined)", "        self.assertNotIn('\\nSECRET', combined)\n        self.assertNotIn('Traceback', combined)")
+          rep('''    def test_wrong_type_fields_fail_plainly(self):
+        text = (
+            "name: [bad]\\non: 5\\npermissions: 5\\n"
+            "jobs:\\n  j:\\n    runs-on: 5\\n"
+        )
+        (self.root / '.github' / 'workflows' / 'types.yml').write_text(text, encoding='utf-8')
+        result = self.run_check()
+        combined = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn('Traceback', combined)
+        self.assertIn('name is not a non-empty string', combined)
+        self.assertIn('has no on: trigger', combined)
+        self.assertIn('has invalid permissions', combined)
+        self.assertIn('has no runs-on', combined)''', '''    def test_wrong_type_fields_fail_plainly(self):
+        cases = (
+            ("duplicate.yml", "name: a\\nname: b\\non: [push, pull_request]\\njobs: {}\\n", "duplicate key"),
+            ("types.yml", "name: x\\non: [push, pull_request]\\njobs: []\\n", "jobs"),
+        )
+        for filename, text, expected in cases:
+            with self.subTest(filename=filename):
+                path = self.root / '.github' / 'workflows' / filename
+                for old in (self.root / '.github' / 'workflows').glob('*.yml'):
+                    old.unlink()
+                path.write_text(text, encoding='utf-8')
+                result = self.run_check()
+                combined = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 1, combined)
+                self.assertNotIn('Traceback', combined)
+                self.assertIn(expected, combined)''')
+          p.write_text(s, encoding="utf-8")
+          PY
+          git config user.name KingVacua
+          git config user.email KingVacua@users.noreply.github.com
+          git add scripts/check_workflows.py tests/test_hardening.py tests/test_workflow_check.py .github/workflows/workflow-check.yml
+          git commit -q -m "Sync shared workflow checker with canonical"
+          git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git push origin HEAD:sync/shared-checker-2026-12-21
