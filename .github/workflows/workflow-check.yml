@@ -4,16 +4,6 @@ name: workflow-check
 on:
   workflow_dispatch:
   pull_request:
-    paths:
-      - '.github/workflows/**'
-      - '.github/workflows/workflow-check.yml'
-      - 'scripts/**'
-      - 'hooks/**'
-      - 'tests/**'
-      - 'install.sh'
-      - 'usages/**'
-      - 'capabilities/**'
-      - '.pre-push-audit.conf.example'
   push:
     branches: [main]
     paths:
