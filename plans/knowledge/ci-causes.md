@@ -33,3 +33,14 @@ Evidence: this audit (2026-12-19) probed malformed schema, usage and capabilitie
 Fix: extracted the check to `scripts/validate_usages.py` with bounded safe reads, symlink refusal, plain `Error:` lines for file or schema problems, RFC 3339 validation, capability entry and reference checks, duplicate id checks, sanitized messages and sorted findings. Added `tests/test_hardening.py` with malformed, hostile, symlinked and oversized fixtures. Updated `validate.yml` to call the script and added `scripts/validate_usages.py` to both path filters. Hardened `scripts/check_workflows.py`, `install.sh` and `hooks/pre-push-audit.sh` for the same input risks. No other workflow was changed.
 
 Rule (K-12): keep data validation in a `scripts/` file that can be tested with temporary fixtures. Bound every read, refuse symlinks in path parts, print one plain `Error:` line for broken input and never echo values, hostile names or local paths. Include the validator script path in both the `push` and `pull_request` path filters, so a script change starts the same check as a data change.
+
+## 2026-12-25 - stale run never cancelled because the concurrency group had the commit id (K-13) - my-device
+
+Cause (K-13): `validate.yml` and `workflow-check.yml` used `group: ${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}` with `cancel-in-progress: true`. A new commit makes a new group, so an older run on the same branch kept running while the newer run also ran. P74 requires a commit id in a ref-keyed group when `cancel-in-progress` is true, so the shape passed that guard but cancelled nothing.
+
+Evidence: the P95 survey (`KingVacua/pre-push-audit` `docs/repo-process-audit.md`) listed both `validate.yml` and `workflow-check.yml` on `main` on 2026-12-25 with the sha group and `cancel-in-progress: true`; `tests/test_workflow_check.py` checked triggers, commands and pins but not the concurrency block.
+
+Fix: both workflows now use `group: ${{ github.workflow }}-${{ github.ref }}` with `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`. A new pull request push cancels the stale run on the same ref; a push to `main` or a manual dispatch never cancels a run. Jobs stay read-only (`contents: read`) and every check is unchanged. `AGENTS.md` was added.
+
+Rule (P74): cancel stale runs with `group: ${{ github.workflow }}-${{ github.ref }}` and `cancel-in-progress: ${{ github.event_name == 'pull_request' }}` on a read-only job; never keep `github.sha` in the group together with `cancel-in-progress: true`, and never cancel a required check on `main`.
+
